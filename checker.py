@@ -168,11 +168,11 @@ def check(reference: str, answer: str, *, use_model: bool = True) -> list[Verdic
     if unresolved:
         try:
             decisions = verify_claims(api_key, unresolved)
-        except VerificationError:
+        except VerificationError as error:
             for index in unresolved:
                 result = results[index]
                 results[index] = Verdict(result.claim, result.verdict, result.evidence,
-                                         result.related_reference, result.reason,
+                                         result.related_reference, f"{result.reason} Fallback: {error}.",
                                          "deterministic_fallback")
         else:
             for index, (verdict, evidence, reason) in decisions.items():

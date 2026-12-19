@@ -27,6 +27,10 @@ def evaluate(use_model: bool = False) -> None:
             used = [result.method for result in results]
             summary += f"; methods={used}; elapsed={perf_counter() - started:.2f}s"
         print(summary, flush=True)
+        if use_model:
+            for result in results:
+                if result.method == "deterministic_fallback":
+                    print(f"     {result.reason}", flush=True)
 
     correct = sum(expected == actual for expected, actual in comparisons)
     negatives = sum(expected == UNSUPPORTED for expected, _ in comparisons)

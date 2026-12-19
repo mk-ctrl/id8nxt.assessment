@@ -1,7 +1,7 @@
 """Optional semantic verification through OpenRouter's free model router."""
 
 import json
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 
@@ -44,8 +44,18 @@ def verify_claims(api_key: str, claims: dict[int, tuple[str, dict[int, str]]]) -
         if content.startswith("```json") and content.endswith("```"):
             content = content[7:-3].strip()
         return validate_decisions(json.loads(content), claims)
-    except (URLError, OSError, ValueError, KeyError, IndexError, TypeError) as error:
-        raise VerificationError("OpenRouter verification unavailable or invalid") from error
+    except HTTPError as error:
+        raise VerificationError(f"OpenRouter returned HTTP {error.code}") from error
+    except TimeoutError as error:
+        raise VerificationError("OpenRouter request timed out") from error
+    except URLError as error:
+        message = ("OpenRouter request timed out" if isinstance(error.reason, TimeoutError)
+                   else "OpenRouter connection failed")
+        raise VerificationError(message) from error
+    except OSError as error:
+        raise VerificationError("OpenRouter connection failed") from error
+    except (ValueError, KeyError, IndexError, TypeError) as error:
+        raise VerificationError("OpenRouter returned an invalid verification response") from error
 
 
 def validate_decisions(payload: dict, claims: dict) -> dict:

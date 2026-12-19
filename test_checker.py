@@ -61,10 +61,13 @@ class CheckerTests(unittest.TestCase):
             result = check(reference, answer)[0]
             self.assertEqual((result.verdict, result.evidence, result.method),
                              (UNSUPPORTED, None, "deterministic_fallback"))
+            self.assertIn("invalid verification response", result.reason)
 
         with patch.dict("os.environ", {"OPENROUTER_API_KEY": "test-key"}), \
                 patch("openrouter_verifier.urlopen", side_effect=TimeoutError):
-            self.assertEqual(check(reference, answer)[0].method, "deterministic_fallback")
+            result = check(reference, answer)[0]
+            self.assertEqual(result.method, "deterministic_fallback")
+            self.assertIn("request timed out", result.reason)
 
 
 if __name__ == "__main__":
