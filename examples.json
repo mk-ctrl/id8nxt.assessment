@@ -1,0 +1,17 @@
+[
+  {"name":"direct support","reference":"Unopened products can be returned within 30 days of delivery.","answer":"Unopened products can be returned within 30 days of delivery.","expected":["supported"]},
+  {"name":"wrong deadline","reference":"Unopened products can be returned within 30 days of delivery.","answer":"Unopened products can be returned within 60 days of delivery.","expected":["unsupported"]},
+  {"name":"mixed answer","reference":"Unopened products can be returned within 30 days of delivery.","answer":"Unopened products can be returned within 30 days of delivery, and return shipping is free.","expected":["supported","unsupported"]},
+  {"name":"removed eligibility condition","reference":"Unopened products can be returned within 30 days of delivery.","answer":"Products can be returned within 30 days of delivery.","expected":["unsupported"]},
+  {"name":"changed starting event","reference":"Products can be returned within 30 days of delivery.","answer":"Products can be returned within 30 days of purchase.","expected":["unsupported"]},
+  {"name":"negated permission","reference":"Refunds are available.","answer":"Refunds are not available.","expected":["unsupported"]},
+  {"name":"obligation changed","reference":"Customers may register.","answer":"Customers must register.","expected":["unsupported"]},
+  {"name":"valid paraphrase","reference":"Technical support is provided at no additional charge.","answer":"Technical support is provided free of charge.","expected":["supported"]},
+  {"name":"off topic true statement","reference":"Hotel check-in starts at 2 PM.","answer":"Paris is the capital of France.","expected":["unsupported"]},
+  {"name":"changed monetary unit","reference":"The cancellation fee is 50 USD.","answer":"The cancellation fee is 50 EUR.","expected":["unsupported"]},
+  {"name":"role reversal","reference":"Managers can authorize contractors.","answer":"Contractors can authorize managers.","expected":["unsupported"]},
+  {"name":"separate policy sections","reference":"Employees receive 20 days of annual leave. Hotel check-in starts at 2 PM. The cancellation fee is 50 USD.","answer":"Employees receive 20 days of annual leave. The cancellation fee is 50 USD.","expected":["supported","supported"]},
+  {"name":"equivalent permission wording","reference":"Subscribers are permitted to download reports.","answer":"Subscribers may download reports.","expected":["supported"]},
+  {"name":"changed percentage","reference":"Eligible members receive a 10% discount.","answer":"Eligible members receive a 10 discount.","expected":["unsupported"]},
+  {"name":"known paraphrase gap","reference":"Guests must check out before noon.","answer":"Guests are required to depart before midday.","expected":["supported"],"known_limitation":true}
+]
