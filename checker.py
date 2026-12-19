@@ -3,10 +3,13 @@
 import argparse
 import json
 import math
+import os
 import re
 from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
+
+from openrouter_verifier import VerificationError, verify_claims
 
 
 SUPPORTED = "supported"
@@ -42,6 +45,7 @@ class Verdict:
     evidence: str | None
     related_reference: str | None
     reason: str
+    method: str = "deterministic"
 
 
 def sentences(text: str) -> list[str]:
@@ -116,6 +120,14 @@ class PolicyIndex:
                 return best_index
         return None
 
+    def candidates(self, key: tuple[str, ...]) -> dict[int, str]:
+        if sum(len(sentence) for sentence in self.sentences) <= 12000:
+            return dict(enumerate(self.sentences))
+        query = self.vector(Counter(key))
+        ranked = sorted(enumerate(self.vectors), key=lambda item: -sum(
+            weight * item[1].get(token, 0.0) for token, weight in query.items()))
+        return {index: self.sentences[index] for index, _ in ranked[:8]}
+
 
 def explain_difference(claim: tuple[str, ...], reference: tuple[str, ...]) -> str:
     claim_numbers = [token for token in claim if any(char.isdigit() for char in token)]
@@ -129,7 +141,7 @@ def explain_difference(claim: tuple[str, ...], reference: tuple[str, ...]) -> st
     return "The closest policy sentence does not match all claim details in the same order."
 
 
-def check(reference: str, answer: str) -> list[Verdict]:
+def check(reference: str, answer: str, *, use_model: bool = True) -> list[Verdict]:
     """Return one verdict per extracted assertion, with original policy evidence."""
     if not reference.strip() or not answer.strip():
         raise ValueError("Reference and answer must both contain text.")
@@ -149,6 +161,25 @@ def check(reference: str, answer: str) -> list[Verdict]:
         else:
             results.append(Verdict(claim, UNSUPPORTED, None, policy.sentences[nearby],
                                    explain_difference(key, policy.keys[nearby])))
+    api_key = os.environ.get("OPENROUTER_API_KEY", "").strip() if use_model else ""
+    unresolved = {index: (result.claim, policy.candidates(normalize(result.claim)))
+                  for index, result in enumerate(results)
+                  if api_key and result.verdict == UNSUPPORTED}
+    if unresolved:
+        try:
+            decisions = verify_claims(api_key, unresolved)
+        except VerificationError:
+            for index in unresolved:
+                result = results[index]
+                results[index] = Verdict(result.claim, result.verdict, result.evidence,
+                                         result.related_reference, result.reason,
+                                         "deterministic_fallback")
+        else:
+            for index, (verdict, evidence, reason) in decisions.items():
+                original = results[index]
+                results[index] = Verdict(original.claim, verdict, evidence,
+                                         original.related_reference if verdict == UNSUPPORTED else None,
+                                         reason, "openrouter")
     return results
 
 
@@ -161,15 +192,17 @@ def main() -> None:
     parser.add_argument("--reference", type=Path, help="UTF-8 reference text file")
     parser.add_argument("--answer", type=Path, help="UTF-8 AI answer text file")
     parser.add_argument("--demo", action="store_true", help="Run the three core examples")
+    parser.add_argument("--offline", action="store_true", help="Disable optional OpenRouter verification")
     args = parser.parse_args()
     try:
         if args.demo and not (args.reference or args.answer):
             result = [{"name": case["name"], "results": [asdict(item) for item in
-                       check(case["reference"], case["answer"])]}
+                       check(case["reference"], case["answer"], use_model=not args.offline)]}
                       for case in load_examples()[:3]]
         elif args.reference and args.answer and not args.demo:
             result = [asdict(item) for item in check(args.reference.read_text(encoding="utf-8"),
-                                                    args.answer.read_text(encoding="utf-8"))]
+                                                    args.answer.read_text(encoding="utf-8"),
+                                                    use_model=not args.offline)]
         else:
             parser.error("Use --demo or provide both --reference and --answer.")
     except (OSError, ValueError) as error:

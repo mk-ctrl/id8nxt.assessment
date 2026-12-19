@@ -1,15 +1,21 @@
 """Evaluate the checker against hand-labeled claims and a generated long policy."""
 
+import argparse
+import os
+from collections import Counter
 from itertools import zip_longest
 from time import perf_counter
 
 from checker import SUPPORTED, UNSUPPORTED, check, load_examples
 
 
-def evaluate() -> None:
+def evaluate(use_model: bool = False) -> None:
     comparisons = []
+    methods = Counter()
     for case in load_examples():
-        actual = [result.verdict for result in check(case["reference"], case["answer"])]
+        results = check(case["reference"], case["answer"], use_model=use_model)
+        methods.update(result.method for result in results)
+        actual = [result.verdict for result in results]
         expected = case["expected"]
         comparisons.extend(zip_longest(expected, actual))
         status = "PASS" if actual == expected else "MISS"
@@ -25,6 +31,7 @@ def evaluate() -> None:
     print(f"\nAccuracy: {correct}/{len(comparisons)} ({correct / len(comparisons):.1%})")
     print(f"False support rate: {false_support}/{negatives} ({false_support / negatives:.1%})")
     print(f"Supported claim recall: {true_support}/{positives} ({true_support / positives:.1%})")
+    print(f"Verification methods: {dict(methods)}")
 
 
 def long_policy_check() -> None:
@@ -32,7 +39,7 @@ def long_policy_check() -> None:
     policy[731] = "Refunds must be requested within 30 days of delivery."
     answer = "Refunds must be requested within 30 days of delivery. Refunds are free."
     start = perf_counter()
-    results = check("\n".join(policy), answer)
+    results = check("\n".join(policy), answer, use_model=False)
     elapsed = perf_counter() - start
     assert [item.verdict for item in results] == [SUPPORTED, UNSUPPORTED]
     assert results[0].evidence == policy[731]
@@ -40,5 +47,13 @@ def long_policy_check() -> None:
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model", action="store_true", help="Compare offline and OpenRouter-assisted results")
+    args = parser.parse_args()
     evaluate()
     long_policy_check()
+    if args.model:
+        if not os.environ.get("OPENROUTER_API_KEY", "").strip():
+            parser.error("Set OPENROUTER_API_KEY to run the model comparison.")
+        print("\nOpenRouter-assisted evaluation:")
+        evaluate(use_model=True)

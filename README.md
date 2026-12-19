@@ -1,6 +1,6 @@
 # Grounded or Not
 
-A small, offline checker that evaluates an AI answer against a supplied policy and returns a verdict for each extracted claim. It works with plain text from any domain and uses only the Python standard library (Python 3.10 or newer).
+A small checker that evaluates an AI answer against a supplied policy and returns a verdict for each extracted claim. It runs offline by default, supports optional model-assisted verification, and uses only the Python standard library (Python 3.10 or newer).
 
 ## Run it
 
@@ -17,6 +17,30 @@ python checker.py --reference policy.txt --answer answer.txt
 ```
 
 Each JSON result includes the original claim, verdict, supporting policy sentence when available, nearby policy text if relevant, and a reason. An `unsupported` verdict means the checker could not establish the claim from the supplied policy. It may indicate missing evidence, contradictory details or a missed paraphrase.
+
+## Optional semantic verification
+
+With an `OPENROUTER_API_KEY` environment variable, the checker automatically sends claims that could not be verified locally to OpenRouter's [free model router](https://openrouter.ai/openrouter/free). Create a key from your own OpenRouter account and set it in your shell environment. The request uses the free router exclusively and is subject to its availability and rate limits.
+
+PowerShell (the prompt masks the key):
+
+```powershell
+$env:OPENROUTER_API_KEY = Read-Host 'OpenRouter API key' -MaskInput
+python checker.py --demo
+python benchmark.py --model
+```
+
+On Bash-compatible shells:
+
+```bash
+read -rs -p 'OpenRouter API key: ' OPENROUTER_API_KEY; export OPENROUTER_API_KEY
+python checker.py --demo
+python benchmark.py --model
+```
+
+Without a key, the CLI continues to run entirely offline. Use `--offline` to disable model verification even when a key is configured. The checker sends unmatched claims and candidate policy sentences to OpenRouter when enabled. For small references it includes all sentences, and for larger references it retrieves up to eight per claim using TF-IDF. Supported model decisions must cite a valid candidate sentence ID, and the checker resolves that ID back to the source text. On timeouts, API failures or invalid responses it keeps the deterministic verdicts.
+
+The `method` output field identifies `deterministic`, `openrouter`, or `deterministic_fallback` judgments. Keys are read from the environment and do not belong in the repository.
 
 ## How it works
 
@@ -43,10 +67,12 @@ The hand-labeled dataset contains 15 answer cases and 17 individual claims acros
 | Supported claim recall | 6/7 (85.7%) |
 | Generated 1,000-line policy | Both claims correct |
 
-These results describe a small, intentionally constructed dataset. They are not a general estimate of performance on customer support traffic. The benchmark preserves the ground-truth label for a known paraphrase failure so it contributes to the measured error. The automated regression tests cover the other labeled cases, mixed claim boundaries and evidence, and basic input validation.
+These results describe a small, intentionally constructed dataset. They are not a general estimate of performance on customer support traffic. The benchmark preserves the ground-truth label for a known paraphrase failure so it contributes to the measured error. The automated regression tests cover the other labeled cases, mixed claim boundaries and evidence, basic input validation, and mocked model responses (valid support, invalid citation and timeout fallback).
+
+`python benchmark.py --model` produces a comparison with the offline baseline, including the count of judgments actually supplied by OpenRouter. A real model-assisted score has not been measured because no API key was configured during verification. The model route may vary, and a valid citation ID establishes provenance but does not independently prove semantic support.
 
 ## Limitations and next step
 
 The checker misses some valid paraphrases. For example, the policy `Guests must check out before noon.` supports the answer `Guests are required to depart before midday.`, but the checker returns unsupported. It also lacks coreference resolution and multi-sentence reasoning. Its sentence and clause segmentation is heuristic, so abbreviations, wrapped lines and complex coordinated claims may be split incorrectly or left together. Normalization may lose case-sensitive distinctions. It does not resolve conflicting policy sentences.
 
-Given more time, I would evaluate a local natural-language inference model on a larger independent set of human-labeled policy claims. I would compare false support rate, support recall and run time against this deterministic baseline before changing the verification method.
+Given more time, I would evaluate a fixed local natural-language inference model on a larger independent set of human-labeled policy claims. I would compare false support rate, support recall and run time against both the deterministic baseline and the optional OpenRouter route.

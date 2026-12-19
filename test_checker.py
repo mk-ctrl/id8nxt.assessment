@@ -1,9 +1,16 @@
 import unittest
+import json
+from io import BytesIO
+from unittest.mock import patch
 
 from checker import SUPPORTED, UNSUPPORTED, check, load_examples
 
 
 class CheckerTests(unittest.TestCase):
+    def setUp(self):
+        environment = patch.dict("os.environ", {"OPENROUTER_API_KEY": ""})
+        environment.start()
+        self.addCleanup(environment.stop)
     def test_labeled_examples(self):
         for case in load_examples():
             if case.get("known_limitation"):
@@ -31,6 +38,33 @@ class CheckerTests(unittest.TestCase):
         self.assertEqual(check(reference, "Refunds are available.")[0].verdict, UNSUPPORTED)
         with self.assertRaises(ValueError):
             check("", "Refunds are available.")
+
+    def test_optional_model_and_failure_fallback(self):
+        reference = "Guests must check out before noon."
+        answer = "Guests are required to depart before midday."
+        payload = {"decisions": [{"claim_id": 0, "verdict": SUPPORTED,
+                                 "evidence_id": 0, "reason": "Equivalent checkout deadline."}]}
+        def response(data):
+            return BytesIO(json.dumps({"choices": [{"message": {"content": json.dumps(data)}}]}).encode())
+
+        with patch.dict("os.environ", {"OPENROUTER_API_KEY": "test-key"}), \
+                patch("openrouter_verifier.urlopen", return_value=response(payload)) as request:
+            result = check(reference, answer)[0]
+            self.assertEqual((result.verdict, result.evidence, result.method),
+                             (SUPPORTED, reference, "openrouter"))
+            request.assert_called_once()
+            self.assertEqual(check(reference, answer, use_model=False)[0].method, "deterministic")
+
+        payload["decisions"][0]["evidence_id"] = 999
+        with patch.dict("os.environ", {"OPENROUTER_API_KEY": "test-key"}), \
+                patch("openrouter_verifier.urlopen", return_value=response(payload)):
+            result = check(reference, answer)[0]
+            self.assertEqual((result.verdict, result.evidence, result.method),
+                             (UNSUPPORTED, None, "deterministic_fallback"))
+
+        with patch.dict("os.environ", {"OPENROUTER_API_KEY": "test-key"}), \
+                patch("openrouter_verifier.urlopen", side_effect=TimeoutError):
+            self.assertEqual(check(reference, answer)[0].method, "deterministic_fallback")
 
 
 if __name__ == "__main__":
