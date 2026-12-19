@@ -13,13 +13,20 @@ def evaluate(use_model: bool = False) -> None:
     comparisons = []
     methods = Counter()
     for case in load_examples():
+        if use_model:
+            print(f"Checking {case['name']}...", flush=True)
+        started = perf_counter()
         results = check(case["reference"], case["answer"], use_model=use_model)
         methods.update(result.method for result in results)
         actual = [result.verdict for result in results]
         expected = case["expected"]
         comparisons.extend(zip_longest(expected, actual))
         status = "PASS" if actual == expected else "MISS"
-        print(f"{status:4} {case['name']}: expected={expected}, actual={actual}")
+        summary = f"{status:4} {case['name']}: expected={expected}, actual={actual}"
+        if use_model:
+            used = [result.method for result in results]
+            summary += f"; methods={used}; elapsed={perf_counter() - started:.2f}s"
+        print(summary, flush=True)
 
     correct = sum(expected == actual for expected, actual in comparisons)
     negatives = sum(expected == UNSUPPORTED for expected, _ in comparisons)

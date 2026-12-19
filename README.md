@@ -69,7 +69,16 @@ The hand-labeled dataset contains 15 answer cases and 17 individual claims acros
 
 These results describe a small, intentionally constructed dataset. They are not a general estimate of performance on customer support traffic. The benchmark preserves the ground-truth label for a known paraphrase failure so it contributes to the measured error. The automated regression tests cover the other labeled cases, mixed claim boundaries and evidence, basic input validation, and mocked model responses (valid support, invalid citation and timeout fallback).
 
-`python benchmark.py --model` produces a comparison with the offline baseline, including the count of judgments actually supplied by OpenRouter. A real model-assisted score has not been measured because no API key was configured during verification. The model route may vary, and a valid citation ID establishes provenance but does not independently prove semantic support.
+`python benchmark.py --model` compares the offline baseline and model-assisted checker, reporting the verification method and elapsed time for each case.
+
+| Metric | Offline | OpenRouter-assisted (one live run) |
+| --- | --- | --- |
+| Correct verdicts | 16/17 | 16/17 |
+| False support rate | 0/10 | 0/10 |
+| Supported claim recall | 6/7 | 6/7 |
+| Verification methods | 17 deterministic | 6 deterministic, 10 OpenRouter, 1 fallback |
+
+The live run used a configured OpenRouter key and produced the same accuracy as the offline baseline. The broad paraphrase remained unsupported, and one remote verification fell back to the local rule. On this small dataset, the model did not improve accuracy and added latency. The model route may vary, and a valid citation ID establishes provenance but does not independently prove semantic support.
 
 ## Limitations and next step
 
