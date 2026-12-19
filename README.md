@@ -78,7 +78,9 @@ These results describe a small, intentionally constructed dataset. They are not 
 | Supported claim recall | 6/7 | 6/7 |
 | Verification methods | 17 deterministic | 6 deterministic, 10 OpenRouter, 1 fallback |
 
-The live run used a configured OpenRouter key and produced the same accuracy as the offline baseline. The broad paraphrase remained unsupported, and one remote verification fell back to the local rule. On this small dataset, the model did not improve accuracy and added latency. The model route may vary, and a valid citation ID establishes provenance but does not independently prove semantic support.
+The live run used a configured OpenRouter key and produced the same accuracy as the offline baseline. The broad paraphrase remained unsupported, and one remote verification fell back to the local rule. On this run, the model did not improve aggregate accuracy and added latency.
+
+A separate live retry of the broad paraphrase returned `supported` through OpenRouter, citing the original checkout deadline. This demonstrates the potential benefit of semantic verification while keeping the original full-run score of 16/17. The reason for the original fallback was not recorded, and the model route may vary. A valid citation ID establishes provenance but does not independently prove semantic support.
 
 ## Limitations and next step
 
